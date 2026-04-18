@@ -1,0 +1,46 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Order": {
+      "title": "Rug Order",
+      "description": "Custom rug order details",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "imageUrl": { "type": "string", "description": "Base64 or URL of the design" },
+        "description": { "type": "string" },
+        "pileHeight": { "type": "string", "enum": ["short", "medium", "long"] },
+        "size": { "type": "string", "enum": ["S", "M", "L", "custom"] },
+        "shape": { "type": "string", "enum": ["rectangular", "round", "oval", "custom"] },
+        "colorPalette": { "type": "array", "items": { "type": "string" } },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "in-progress", "shipped"] },
+        "price": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "description", "size", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "Customer orders"
+    }
+  }
+}

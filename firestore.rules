@@ -1,0 +1,56 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 1. Primitive Definition
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isAdmin() { return isSignedIn() && request.auth.token.email == "michaellamb0595@gmail.com"; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+
+    // 2. Entity Validations
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+             data.uid is string &&
+             data.email is string &&
+             data.email.size() <= 256 &&
+             data.uid == request.auth.uid;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['userId', 'description', 'size', 'status', 'createdAt']) &&
+             data.userId == request.auth.uid &&
+             data.description is string && data.description.size() <= 5000 &&
+             data.pileHeight in ['short', 'medium', 'long'] &&
+             data.size in ['S', 'M', 'L', 'Custom'] &&
+             data.shape in ['rectangular', 'round', 'oval', 'custom cutout'] &&
+             data.status in ['pending', 'confirmed', 'in-progress', 'shipped'] &&
+             data.createdAt == request.time;
+    }
+
+    // 3. Match Blocks
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && isValidUser(incoming()) && 
+                    incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+    }
+
+    match /orders/{orderId} {
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidOrder(incoming());
+      allow update: if (isSignedIn() && resource.data.userId == request.auth.uid &&
+                    isValidOrder(incoming()) &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['description', 'pileHeight', 'size', 'shape', 'imageUrl']))
+                    || (isAdmin() && incoming().diff(existing()).affectedKeys().hasAny(['price', 'status', 'estimatedTime']));
+      allow delete: if isAdmin();
+    }
+  }
+}
